@@ -205,15 +205,15 @@ details summary { cursor: pointer; font-size: 12px; color: var(--accent); margin
   fmSel.innerHTML = `<option value="">All cores (no formation filter)</option>` +
     D.formations.map(f => { const s = fmStats.get(f); return `<option value="${f}">${f} — ${fmCount(s)}${(s.cores || s.listed) && D.iso && D.iso[f] ? " · isopach" : ""}</option>`; }).join("");
   fmSel.onchange = () => { state.fm = fmSel.value; render(); if (!state.sel) overview(); };
-  document.getElementById("stype").onchange = e => { state.stype = e.target.value; render(); };
+  document.getElementById("stype").onchange = e => { state.stype = e.target.value; render(); if (!state.sel) overview(); };
   // data type filter: c.dt = data types the core has (availability flags + core data inventory)
   const DT = ["XRF", "XRD", "TOC", "Isotopes", "Photo", "SEM", "Biostrat"];
   const dtSel = document.getElementById("dtype");
   dtSel.innerHTML = `<option value="">All</option>` + DT.map(d => `<option value="${d}">${d} (${cores.filter(c => (c.dt || []).includes(d)).length})</option>`).join("");
-  dtSel.onchange = e => { state.dtype = e.target.value; render(); };
-  document.getElementById("xonly").onchange = e => { state.xonly = e.target.checked; render(); };
+  dtSel.onchange = e => { state.dtype = e.target.value; render(); if (!state.sel) overview(); };
+  document.getElementById("xonly").onchange = e => { state.xonly = e.target.checked; render(); if (!state.sel) overview(); };
   document.getElementById("q").oninput = e => {
-    state.q = e.target.value.trim().toLowerCase(); render();
+    state.q = e.target.value.trim().toLowerCase(); render(); if (!state.sel) overview();
     const hits = cores.filter(match);
     if (state.q && hits.length === 1) select(hits[0].id, true);
   };
@@ -334,7 +334,9 @@ details summary { cursor: pointer; font-size: 12px; color: var(--accent); margin
   const det = document.getElementById("detail");
   function overview() {
     state.sel = null; render();
-    const withX = cores.filter(c => c.xrf).length, scans = cores.reduce((a, c) => a + c.fms.reduce((b, x) => b + x[1], 0), 0);
+    // 2026-12-10: boxes follow the filters (formation, sample type, data type, search, XRF only)
+    const shown = cores.filter(match), withX = shown.filter(c => c.xrf).length, scans = shown.reduce((a, c) => a + scansIn(c), 0);
+    const filtered = !!(state.fm || state.stype || state.dtype || state.xonly || state.q);
     const rows = D.formations.filter(f => fmStats.get(f).cores).map(f => {
       const s = fmStats.get(f);
       return `<tr class="click${f === state.fm ? " on" : ""}" data-fm="${f}"><td>${f}</td><td class="n">${s.cores}</td><td class="n">${fmt(s.scans)}</td></tr>`;
@@ -343,9 +345,9 @@ details summary { cursor: pointer; font-size: 12px; color: var(--accent); margin
       <div><p class="eyebrow">Overview</p><h2>${state.fm ? state.fm : "All cores"}</h2>
       <p class="sub">Select a core on the map, or a formation below.</p></div>
       <div class="summary">
-        <div class="stat"><b>${fmt(cores.length)}</b><span>cores mapped</span></div>
+        <div class="stat"><b>${fmt(shown.length)}</b><span>${filtered ? `cores shown (of ${fmt(cores.length)})` : "cores mapped"}</span></div>
         <div class="stat"><b>${fmt(withX)}</b><span>with XRF</span></div>
-        <div class="stat"><b>${fmt(scans)}</b><span>XRF scans tied to tops</span></div>
+        <div class="stat"><b>${fmt(scans)}</b><span>XRF scans tied to tops${state.fm ? ` in ${state.fm}` : ""}</span></div>
       </div>
       <div><p class="eyebrow">XRF coverage by formation</p>
       <div class="tablewrap"><table><thead><tr><th>Formation</th><th class="n">Cores</th><th class="n">Scans</th></tr></thead><tbody>${rows}</tbody></table></div></div>
